@@ -37,9 +37,15 @@ blob_fixups: blob_fixups_user_type = {
     ): blob_fixup()
         .binary_regex_replace(b'/dev/block/bootdevice\x00', b'/dev/block/rpmbdevice\x00')
         .binary_regex_replace(b'sdhci\x00', b'.mmc\x00\x00'),
+    (
+        'vendor/lib64/libQSEEComAPI.so',
+        'vendor/lib64/libsecureui.so',
+    ): blob_fixup()
+        .replace_needed('libion.so', 'libion_dmaheap.so'),
 }  # fmt: skip
 
 namespace_imports = [
+    'hardware/mainline/qcom',
     'vendor/qcom/opensource/display',
 ]
 
