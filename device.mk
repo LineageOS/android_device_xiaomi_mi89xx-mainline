@@ -94,3 +94,6 @@ PRODUCT_SOONG_NAMESPACES += \
 
 # VINTF
 TARGET_FOLLOWS_LATEST_VINTF_TARGET_LEVEL := true
+
+# Inherit the proprietary files
+$(call inherit-product, vendor/xiaomi/mi89xx-mainline/mi89xx-mainline-vendor.mk)

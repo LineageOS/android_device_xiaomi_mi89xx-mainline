@@ -55,3 +55,6 @@ BOARD_RAMDISK_USE_LZ4 := true
 # SELinux
 BOARD_ODM_SEPOLICY_DIRS += \
     $(DEVICE_PATH)/sepolicy/odm
+
+# Inherit the proprietary files
+include vendor/xiaomi/mi89xx-mainline/BoardConfigVendor.mk
