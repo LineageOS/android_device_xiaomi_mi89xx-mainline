@@ -1,0 +1,99 @@
+From f3f808050dc36f107a5768fba88cf864ee33a04a Mon Sep 17 00:00:00 2001
+From: Yumi Yukimura <me.cafebabe@gmail.com>
+Date: Fri, 2 Oct 2026 03:04:40 +0800
+Subject: [PATCH 1/5] firmware: qcom: scm: Add a raw SCM call interface
+
+The downstream QSEECOM driver builds its own SCM requests: it picks the
+SMC ID and parameter descriptor for each QSEOS command, and inspects all
+three result words afterwards (result, response type and data), even
+when the call fails. qcom_scm_call() is static, so there is no way for
+such a client to issue these calls through the mainline SCM driver.
+
+Export qcom_scm_call_raw(), a thin wrapper that fills a qcom_scm_desc
+from the caller's owner/service/command/arginfo/arguments, runs it
+through qcom_scm_call() so it gets the usual calling convention
+detection, extended-argument buffer, EBUSY retry and wait-queue
+handling, and always hands the result words back.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/firmware/qcom/qcom_scm.c       | 46 ++++++++++++++++++++++++++
+ include/linux/firmware/qcom/qcom_scm.h |  5 +++
+ 2 files changed, 51 insertions(+)
+
+diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
+index 9b06a69d3a6d7..ecc9e83f9ec51 100644
+--- a/drivers/firmware/qcom/qcom_scm.c
++++ b/drivers/firmware/qcom/qcom_scm.c
+@@ -2040,6 +2040,52 @@ int qcom_scm_gpu_init_regs(u32 gpu_req)
+ }
+ EXPORT_SYMBOL_GPL(qcom_scm_gpu_init_regs);
+ 
++/**
++ * qcom_scm_call_raw() - Invoke an arbitrary SCM call
++ * @owner:	SMCCC owner of the call
++ * @svc:	Service ID
++ * @cmd:	Command ID
++ * @arginfo:	Argument descriptor, as built by QCOM_SCM_ARGS()
++ * @args:	Arguments, up to MAX_QCOM_SCM_ARGS entries
++ * @nargs:	Number of entries in @args
++ * @res:	Optional array of QCOM_SCM_RAW_RETS words receiving the results
++ *
++ * Intended for downstream-derived clients (e.g. the legacy QSEECOM driver)
++ * which construct their own SCM requests. The results are written to @res
++ * even if the call fails, as such clients inspect them on error too.
++ *
++ * Return: 0 on success, negative errno otherwise.
++ */
++int qcom_scm_call_raw(u32 owner, u32 svc, u32 cmd, u32 arginfo,
++		      const u64 *args, unsigned int nargs, u64 *res)
++{
++	struct qcom_scm_desc desc = {
++		.owner = owner,
++		.svc = svc,
++		.cmd = cmd,
++		.arginfo = arginfo,
++	};
++	struct qcom_scm_res scm_res = {};
++	int ret;
++
++	BUILD_BUG_ON(QCOM_SCM_RAW_RETS != MAX_QCOM_SCM_RETS);
++
++	if (!__scm)
++		return -EPROBE_DEFER;
++	if (nargs > MAX_QCOM_SCM_ARGS)
++		return -EINVAL;
++	if (nargs)
++		memcpy(desc.args, args, nargs * sizeof(*args));
++
++	ret = qcom_scm_call(__scm->dev, &desc, &scm_res);
++
++	if (res)
++		memcpy(res, scm_res.result, sizeof(scm_res.result));
++
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qcom_scm_call_raw);
++
+ static int qcom_scm_find_dload_address(struct device *dev, u64 *addr)
+ {
+ 	struct device_node *tcsr;
+diff --git a/include/linux/firmware/qcom/qcom_scm.h b/include/linux/firmware/qcom/qcom_scm.h
+index 5747bd191bf15..ce14996d6dda9 100644
+--- a/include/linux/firmware/qcom/qcom_scm.h
++++ b/include/linux/firmware/qcom/qcom_scm.h
+@@ -167,6 +167,11 @@ int qcom_scm_shm_bridge_create(u64 pfn_and_ns_perm_flags,
+ 			       u64 ns_vmids, u64 *handle);
+ int qcom_scm_shm_bridge_delete(u64 handle);
+ 
++#define QCOM_SCM_RAW_RETS	3
++
++int qcom_scm_call_raw(u32 owner, u32 svc, u32 cmd, u32 arginfo,
++		      const u64 *args, unsigned int nargs, u64 *res);
++
+ #ifdef CONFIG_QCOM_QSEECOM
+ 
+ int qcom_scm_qseecom_app_get_id(const char *app_name, u32 *app_id);
+-- 
+2.47.3
+

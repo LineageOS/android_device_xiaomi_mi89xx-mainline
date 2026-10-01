@@ -1,0 +1,159 @@
+From 2fb0c87c69711d5bc343a2f4f4b1299d6123de52 Mon Sep 17 00:00:00 2001
+From: Yumi Yukimura <me.cafebabe@gmail.com>
+Date: Fri, 2 Oct 2026 03:15:38 +0800
+Subject: [PATCH 4/5] arm64: dts: qcom: msm8917/msm8937: Add QSEECOM nodes
+
+Describe the downstream QSEECOM interface the way the msm-4.19 vendor
+DT did, so that CONFIG_QSEECOM can provide /dev/qseecom:
+
+- qseecom@85b00000: the default secure app region, reported to TZ on
+  probe and already reserved as qseecom_mem, the CE instance and FDE
+  pipe configuration, and the crypto engine clocks. MSM8937 also has
+  qcom,commonlib64-loaded-by-uefi, MSM8917 does not, as downstream.
+  The msm-bus usecase table is kept; without an "interconnects" path
+  the driver only manages the clocks.
+- A 16 MiB reusable CMA region named "qseecom". It shows up as the
+  /dev/dma_heap/qseecom heap, which replaces the ION QSECOM heap (heap
+  ID 27) that libQSEEComAPI allocates listener buffers, shared buffers
+  and TA images from. Those must be physically contiguous, and the
+  size and alignment match the downstream qseecom_region.
+
+Both are disabled by default, as the secure app region differs between
+boards. MSM8940 inherits them from msm8937.dtsi.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/msm8917.dtsi | 45 ++++++++++++++++++++++++++
+ arch/arm64/boot/dts/qcom/msm8937.dtsi | 46 +++++++++++++++++++++++++++
+ 2 files changed, 91 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/msm8917.dtsi b/arch/arm64/boot/dts/qcom/msm8917.dtsi
+index 9bd75418d48e7..fecff11579ab9 100644
+--- a/arch/arm64/boot/dts/qcom/msm8917.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8917.dtsi
+@@ -312,6 +312,42 @@ rpmpd_opp_turbo: opp9 {
+ 		};
+ 	};
+ 
++	/*
++	 * Downstream QSEECOM interface (CONFIG_QSEECOM). The secure app region
++	 * is not accessed by the kernel, only reported to TrustZone, and is
++	 * also reserved as qseecom_mem. Bus scaling is a no-op without an
++	 * interconnects path; the vectors are kept from the downstream DT.
++	 */
++	qseecom: qseecom@85b00000 {
++		compatible = "qcom,qseecom";
++		reg = <0x0 0x85b00000 0x0 0x800000>;
++		reg-names = "secapp-region";
++		qcom,hlos-num-ce-hw-instances = <1>;
++		qcom,hlos-ce-hw-instance = <0>;
++		qcom,qsee-ce-hw-instance = <0>;
++		qcom,disk-encrypt-pipe-pair = <2>;
++		qcom,support-fde;
++		qcom,msm-bus,name = "qseecom-noc";
++		qcom,msm-bus,num-cases = <4>;
++		qcom,msm-bus,num-paths = <1>;
++		qcom,support-bus-scaling;
++		qcom,msm-bus,vectors-KBps =
++			<55 512 0 0>,
++			<55 512 0 0>,
++			<55 512 120000 1200000>,
++			<55 512 393600 3936000>;
++		clocks = <&gcc CRYPTO_CLK_SRC>,
++			 <&gcc GCC_CRYPTO_CLK>,
++			 <&gcc GCC_CRYPTO_AHB_CLK>,
++			 <&gcc GCC_CRYPTO_AXI_CLK>;
++		clock-names = "core_clk_src",
++			      "core_clk",
++			      "iface_clk",
++			      "bus_clk";
++		qcom,ce-opp-freq = <100000000>;
++		status = "disabled";
++	};
++
+ 	reserved-memory {
+ 		ranges;
+ 		#address-cells = <2>;
+@@ -322,6 +358,15 @@ qseecom_mem: qseecom@85b00000 {
+ 			no-map;
+ 		};
+ 
++		/* Backs the "qseecom" dma-buf heap used by libQSEEComAPI. */
++		qseecom_heap: qseecom {
++			compatible = "shared-dma-pool";
++			size = <0x0 0x1000000>;
++			alignment = <0x0 0x400000>;
++			reusable;
++			status = "disabled";
++		};
++
+ 		smem@86300000 {
+ 			compatible = "qcom,smem";
+ 			reg = <0x0 0x86300000 0x0 0x100000>;
+diff --git a/arch/arm64/boot/dts/qcom/msm8937.dtsi b/arch/arm64/boot/dts/qcom/msm8937.dtsi
+index 72bbe648cc6fe..37eda51017e0c 100644
+--- a/arch/arm64/boot/dts/qcom/msm8937.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8937.dtsi
+@@ -256,6 +256,43 @@ memory@80000000 {
+ 		device_type = "memory";
+ 	};
+ 
++	/*
++	 * Downstream QSEECOM interface (CONFIG_QSEECOM). The secure app region
++	 * is not accessed by the kernel, only reported to TrustZone, and is
++	 * also reserved as qseecom_mem. Bus scaling is a no-op without an
++	 * interconnects path; the vectors are kept from the downstream DT.
++	 */
++	qseecom: qseecom@85b00000 {
++		compatible = "qcom,qseecom";
++		reg = <0x0 0x85b00000 0x0 0x800000>;
++		reg-names = "secapp-region";
++		qcom,hlos-num-ce-hw-instances = <1>;
++		qcom,hlos-ce-hw-instance = <0>;
++		qcom,qsee-ce-hw-instance = <0>;
++		qcom,disk-encrypt-pipe-pair = <2>;
++		qcom,support-fde;
++		qcom,commonlib64-loaded-by-uefi;
++		qcom,msm-bus,name = "qseecom-noc";
++		qcom,msm-bus,num-cases = <4>;
++		qcom,msm-bus,num-paths = <1>;
++		qcom,support-bus-scaling;
++		qcom,msm-bus,vectors-KBps =
++			<55 512 0 0>,
++			<55 512 0 0>,
++			<55 512 120000 1200000>,
++			<55 512 393600 3936000>;
++		clocks = <&gcc CRYPTO_CLK_SRC>,
++			 <&gcc GCC_CRYPTO_CLK>,
++			 <&gcc GCC_CRYPTO_AHB_CLK>,
++			 <&gcc GCC_CRYPTO_AXI_CLK>;
++		clock-names = "core_clk_src",
++			      "core_clk",
++			      "iface_clk",
++			      "bus_clk";
++		qcom,ce-opp-freq = <100000000>;
++		status = "disabled";
++	};
++
+ 	reserved-memory {
+ 		ranges;
+ 		#address-cells = <2>;
+@@ -266,6 +303,15 @@ qseecom_mem: reserved@85b00000 {
+ 			no-map;
+ 		};
+ 
++		/* Backs the "qseecom" dma-buf heap used by libQSEEComAPI. */
++		qseecom_heap: qseecom {
++			compatible = "shared-dma-pool";
++			size = <0x0 0x1000000>;
++			alignment = <0x0 0x400000>;
++			reusable;
++			status = "disabled";
++		};
++
+ 		smem@86300000 {
+ 			compatible = "qcom,smem";
+ 			reg = <0x0 0x86300000 0x0 0x100000>;
+-- 
+2.47.3
+

@@ -1,0 +1,170 @@
+From af942a8f1ecd37da595d8fabf58bab3d18f02de3 Mon Sep 17 00:00:00 2001
+From: Yumi Yukimura <me.cafebabe@gmail.com>
+Date: Fri, 2 Oct 2026 03:15:38 +0800
+Subject: [PATCH 5/5] arm64: dts: qcom: msm89x7-xiaomi: Enable QSEECOM
+
+Enable the QSEECOM node and its dma-buf heap on the Xiaomi boards, with
+the secure app region each one uses on the downstream msm-4.19 kernel
+(arch/arm64/boot/dts/xiaomi-msm8937/*/soc.dtsi):
+
+  riva, rolex (wingtech)    0x84a00000, 0x1900000
+  tiare                     0x85e00000,  0x500000
+  ugglite, ugg              0x84a00000, 0x1900000
+  land, santoni             0x84a00000, 0x1900000
+  prada                     0x84f00000, 0x1400000
+
+The regions themselves are already reserved by these boards, except on
+tiare, whose region lies inside the one msm8917-xiaomi-wingtech.dtsi
+reserves for all three wingtech boards. riva uses the layout of its
+Nougat firmware, like the reserved memory does.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/msm8917-xiaomi-tiare.dts     | 5 +++++
+ arch/arm64/boot/dts/qcom/msm8917-xiaomi-ugglite.dts   | 9 +++++++++
+ arch/arm64/boot/dts/qcom/msm8917-xiaomi-wingtech.dtsi | 9 +++++++++
+ arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dts      | 9 +++++++++
+ arch/arm64/boot/dts/qcom/msm8937-xiaomi-prada.dts     | 9 +++++++++
+ arch/arm64/boot/dts/qcom/msm8940-xiaomi-santoni.dts   | 9 +++++++++
+ arch/arm64/boot/dts/qcom/msm8940-xiaomi-ugg.dts       | 9 +++++++++
+ 7 files changed, 59 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/msm8917-xiaomi-tiare.dts b/arch/arm64/boot/dts/qcom/msm8917-xiaomi-tiare.dts
+index 8855edbe345cb..8d1cd155f9411 100644
+--- a/arch/arm64/boot/dts/qcom/msm8917-xiaomi-tiare.dts
++++ b/arch/arm64/boot/dts/qcom/msm8917-xiaomi-tiare.dts
+@@ -23,6 +23,11 @@ &pm8937_l22 {
+ 	regulator-max-microvolt = <2850000>;
+ };
+ 
++/* Unlike riva and rolex, the secure app region is smaller and moved up. */
++&qseecom {
++	reg = <0x0 0x85e00000 0x0 0x500000>;
++};
++
+ &sound {
+ 	model = "xiaomi-tiare";
+ 
+diff --git a/arch/arm64/boot/dts/qcom/msm8917-xiaomi-ugglite.dts b/arch/arm64/boot/dts/qcom/msm8917-xiaomi-ugglite.dts
+index 4d6ef1f6db66f..b141d053852c5 100644
+--- a/arch/arm64/boot/dts/qcom/msm8917-xiaomi-ugglite.dts
++++ b/arch/arm64/boot/dts/qcom/msm8917-xiaomi-ugglite.dts
+@@ -366,6 +366,15 @@ pm8937_s5: s5 {
+ 	};
+ };
+ 
++&qseecom {
++	reg = <0x0 0x84a00000 0x0 0x1900000>;
++	status = "okay";
++};
++
++&qseecom_heap {
++	status = "okay";
++};
++
+ &rpm_requests {
+ 	regulators-0 {
+ 		compatible = "qcom,rpm-pm8937-regulators";
+diff --git a/arch/arm64/boot/dts/qcom/msm8917-xiaomi-wingtech.dtsi b/arch/arm64/boot/dts/qcom/msm8917-xiaomi-wingtech.dtsi
+index d7a2fd7aa36ae..5d4bfe24d2f07 100644
+--- a/arch/arm64/boot/dts/qcom/msm8917-xiaomi-wingtech.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8917-xiaomi-wingtech.dtsi
+@@ -295,6 +295,15 @@ &pm8937_resin {
+ 	status = "okay";
+ };
+ 
++&qseecom {
++	reg = <0x0 0x84a00000 0x0 0x1900000>;
++	status = "okay";
++};
++
++&qseecom_heap {
++	status = "okay";
++};
++
+ &rpm_requests {
+ 	regulators-0 {
+ 		compatible = "qcom,rpm-pm8937-regulators";
+diff --git a/arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dts b/arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dts
+index 6b8a2ba11326a..62b4d2e62eeaa 100644
+--- a/arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dts
++++ b/arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dts
+@@ -390,6 +390,15 @@ &pmi8950_wled {
+ 	status = "okay";
+ };
+ 
++&qseecom {
++	reg = <0x0 0x84a00000 0x0 0x1900000>;
++	status = "okay";
++};
++
++&qseecom_heap {
++	status = "okay";
++};
++
+ &rpm_requests {
+ 	regulators-0 {
+ 		compatible = "qcom,rpm-pm8937-regulators";
+diff --git a/arch/arm64/boot/dts/qcom/msm8937-xiaomi-prada.dts b/arch/arm64/boot/dts/qcom/msm8937-xiaomi-prada.dts
+index 334be2157af65..bbe9335db930d 100644
+--- a/arch/arm64/boot/dts/qcom/msm8937-xiaomi-prada.dts
++++ b/arch/arm64/boot/dts/qcom/msm8937-xiaomi-prada.dts
+@@ -360,6 +360,15 @@ &pmi8950_wled {
+ 	status = "okay";
+ };
+ 
++&qseecom {
++	reg = <0x0 0x84f00000 0x0 0x1400000>;
++	status = "okay";
++};
++
++&qseecom_heap {
++	status = "okay";
++};
++
+ &rpm_requests {
+ 	regulators-0 {
+ 		compatible = "qcom,rpm-pm8937-regulators";
+diff --git a/arch/arm64/boot/dts/qcom/msm8940-xiaomi-santoni.dts b/arch/arm64/boot/dts/qcom/msm8940-xiaomi-santoni.dts
+index bf696fd825ba8..310fb0e1d1cf9 100644
+--- a/arch/arm64/boot/dts/qcom/msm8940-xiaomi-santoni.dts
++++ b/arch/arm64/boot/dts/qcom/msm8940-xiaomi-santoni.dts
+@@ -319,6 +319,15 @@ &pmi8950_wled {
+ 	status = "okay";
+ };
+ 
++&qseecom {
++	reg = <0x0 0x84a00000 0x0 0x1900000>;
++	status = "okay";
++};
++
++&qseecom_heap {
++	status = "okay";
++};
++
+ &rpm_requests {
+ 	regulators-0 {
+ 		compatible = "qcom,rpm-pm8937-regulators";
+diff --git a/arch/arm64/boot/dts/qcom/msm8940-xiaomi-ugg.dts b/arch/arm64/boot/dts/qcom/msm8940-xiaomi-ugg.dts
+index 963b73662e55b..b687455f60e55 100644
+--- a/arch/arm64/boot/dts/qcom/msm8940-xiaomi-ugg.dts
++++ b/arch/arm64/boot/dts/qcom/msm8940-xiaomi-ugg.dts
+@@ -363,6 +363,15 @@ pm8937_s5: s5 {
+ 	};
+ };
+ 
++&qseecom {
++	reg = <0x0 0x84a00000 0x0 0x1900000>;
++	status = "okay";
++};
++
++&qseecom_heap {
++	status = "okay";
++};
++
+ &rpm_requests {
+ 	regulators-0 {
+ 		compatible = "qcom,rpm-pm8937-regulators";
+-- 
+2.47.3
+
