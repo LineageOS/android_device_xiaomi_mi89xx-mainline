@@ -19,6 +19,10 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/lib64/libsecureui.so',
     ): blob_fixup()
         .replace_needed('libion.so', 'libion_dmaheap.so'),
+    (
+        'vendor/lib64/libvendor.goodix.hardware.fingerprint@1.0-service.so',
+    ): blob_fixup()
+        .remove_needed('libprotobuf-cpp-lite.so'),
 }  # fmt: skip
 
 namespace_imports = [
